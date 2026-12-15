@@ -1,6 +1,8 @@
 package com.isil.pe.controller;
 
 import com.isil.pe.exception.PedidoException;
+import com.isil.pe.exception.PedidoNoEncontradoException;
+import com.isil.pe.exception.PedidoYaRevisadoException;
 import com.isil.pe.inventario.InventarioNoDisponibleException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -19,6 +21,16 @@ public class PedidoApiAdvice {
   ProblemDetail inventario(InventarioNoDisponibleException e) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
         "Inventario no disponible; si se inició una reserva, comprobar su resultado antes de repetir.");
+  }
+
+  @ExceptionHandler(PedidoNoEncontradoException.class)
+  ProblemDetail noEncontrado(PedidoNoEncontradoException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+  }
+
+  @ExceptionHandler(PedidoYaRevisadoException.class)
+  ProblemDetail yaRevisado(PedidoYaRevisadoException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
   }
 
 }
