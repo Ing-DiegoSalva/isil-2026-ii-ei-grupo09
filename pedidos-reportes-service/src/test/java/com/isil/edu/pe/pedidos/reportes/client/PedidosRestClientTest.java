@@ -89,4 +89,16 @@ class PedidosRestClientTest {
     assertThrows(PedidosNoDisponibleException.class, () -> cliente.listarRevisiones(null));
     servidor.verify();
   }
+
+  @Test
+  void sinInstanciasEnEurekaSeInformaComoNoDisponible() {
+    RestClient restClient = RestClient.builder().baseUrl(BASE)
+        .requestInterceptor((request, body, execution) -> {
+          throw new IllegalStateException("No instances available for pedidos-service");
+        })
+        .build();
+    PedidosRestClient sinInstancias = new PedidosRestClient(restClient);
+
+    assertThrows(PedidosNoDisponibleException.class, () -> sinInstancias.listarRevisiones("PENDIENTE"));
+  }
 }

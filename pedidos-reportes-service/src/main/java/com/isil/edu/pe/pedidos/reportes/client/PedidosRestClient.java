@@ -10,7 +10,7 @@ import org.springframework.web.client.RestClientException;
 /**
  * Cliente HTTP (RestClient) hacia GET /api/v1/pedidos/revisiones de pedidos-service.
  * La URL base y los timeouts se configuran en application.properties.
- * Cualquier fallo (conexion, timeout, 4xx/5xx) se informa como indisponibilidad.
+ * Cualquier fallo (conexion, timeout, 4xx/5xx, sin instancias en Eureka) se informa como indisponibilidad.
  */
 public class PedidosRestClient implements PedidosClient {
 
@@ -39,7 +39,7 @@ public class PedidosRestClient implements PedidosClient {
         throw new PedidosNoDisponibleException("pedidos-service devolvió una respuesta vacía.", null);
       }
       return respuesta;
-    } catch (RestClientException e) {
+    } catch (RestClientException | IllegalStateException e) {
       throw new PedidosNoDisponibleException("pedidos-service no está disponible.", e);
     }
   }
