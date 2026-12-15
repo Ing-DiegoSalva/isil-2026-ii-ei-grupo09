@@ -19,6 +19,13 @@ spring:
               predicates:
                 - Path=/api/v1/pedidos
                 - Method=GET,POST
+            # EI: revision de pedidos. Solo el POST es publico; el GET interno
+            # /api/v1/pedidos/revisiones NO se publica (lo consume Reportes via Eureka).
+            - id: pedidos-revision
+              uri: lb://pedidos-service
+              predicates:
+                - Path=/api/v1/pedidos/{id}/revisiones
+                - Method=POST
             - id: reportes
               uri: lb://pedidos-reportes-service
               predicates:
