@@ -2,6 +2,7 @@ package com.isil.edu.pe.spedidos.service;
 
 import com.isil.edu.pe.spedidos.client.inventario.dto.ProductoInventarioResponse;
 import com.isil.edu.pe.spedidos.controller.dto.PedidoDto;
+import com.isil.edu.pe.spedidos.controller.dto.RevisionPedidoResponse;
 import com.isil.edu.pe.spedidos.exception.PedidoException;
 import com.isil.edu.pe.spedidos.service.impl.PedidoRemotoServiceImpl;
 import java.util.List;
@@ -197,4 +198,11 @@ public interface PedidoRemotoService {
    */
   List<PedidoDto> listarPedidos();
 
+  /**
+   * Revisa un pedido llamando al Gateway (POST /api/v1/pedidos/{id}/revisiones).
+   *
+   * @throws com.isil.edu.pe.spedidos.exception.RevisionRechazadaException 400, 404 o 409
+   * @throws com.isil.edu.pe.spedidos.exception.PedidosRemotoException     resultado no confirmado
+   */
+  RevisionPedidoResponse revisarPedido(long pedidoId, String observacion);
 }

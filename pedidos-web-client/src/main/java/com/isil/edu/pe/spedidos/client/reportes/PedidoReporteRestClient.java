@@ -1,6 +1,8 @@
 package com.isil.edu.pe.spedidos.client.reportes;
 
+import com.isil.edu.pe.spedidos.client.reportes.dto.EstadisticasRevisionResponse;
 import com.isil.edu.pe.spedidos.client.reportes.dto.PedidoReporteResponse;
+import com.isil.edu.pe.spedidos.client.reportes.dto.PedidoRevisionReporteResponse;
 import com.isil.edu.pe.spedidos.client.reportes.dto.ProductoVendidoResponse;
 import com.isil.edu.pe.spedidos.client.reportes.dto.ResumenPedidosResponse;
 import java.util.List;
@@ -74,8 +76,47 @@ public class PedidoReporteRestClient implements PedidoReporteClient {
     }
   }
 
+  @Override
+  public List<PedidoRevisionReporteResponse> listarRevisiones(String estado) {
+    try {
+      RestClient.RequestHeadersSpec<?> peticion;
+      if (estado == null) {
+        peticion = restClient.get().uri(baseUrl + "/revisiones");
+      } else {
+        peticion = restClient.get().uri(baseUrl + "/revisiones?estado={estado}", estado);
+      }
+      List<PedidoRevisionReporteResponse> response = peticion
+          .accept(MediaType.APPLICATION_JSON)
+          .retrieve()
+          .body(new ParameterizedTypeReference<List<PedidoRevisionReporteResponse>>() { });
+      if (response == null) {
+        throw new PedidoReporteNoDisponibleException("El servicio de reportes devolvió una respuesta vacía", null);
+      }
+      return response;
+    } catch (RestClientResponseException | ResourceAccessException e) {
+      throw noDisponible(e);
+    }
+  }
+
+  @Override
+  public EstadisticasRevisionResponse obtenerEstadisticasRevisiones() {
+    try {
+      EstadisticasRevisionResponse response = restClient.get()
+          .uri(baseUrl + "/estadisticas/revisiones")
+          .accept(MediaType.APPLICATION_JSON)
+          .retrieve()
+          .body(EstadisticasRevisionResponse.class);
+      if (response == null) {
+        throw new PedidoReporteNoDisponibleException("El servicio de reportes devolvió una respuesta vacía", null);
+      }
+      return response;
+    } catch (RestClientResponseException | ResourceAccessException e) {
+      throw noDisponible(e);
+    }
+  }
+
   private PedidoReporteNoDisponibleException noDisponible(Exception e) {
     return new PedidoReporteNoDisponibleException(
-        "pedidos-reportes-service no está disponible. Verifique que se ejecute en el puerto 8083.", e);
+        "pedidos-reportes-service no está disponible. Verifique Reportes y el Gateway (18080).", e);
   }
 }

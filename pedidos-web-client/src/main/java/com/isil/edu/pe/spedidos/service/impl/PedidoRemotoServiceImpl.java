@@ -4,8 +4,11 @@ import com.isil.edu.pe.spedidos.client.inventario.InventarioClient;
 import com.isil.edu.pe.spedidos.client.inventario.dto.ProductoInventarioResponse;
 import com.isil.edu.pe.spedidos.controller.dto.CrearPedidoRequest;
 import com.isil.edu.pe.spedidos.controller.dto.PedidoDto;
+import com.isil.edu.pe.spedidos.controller.dto.RevisionPedidoRequest;
+import com.isil.edu.pe.spedidos.controller.dto.RevisionPedidoResponse;
 import com.isil.edu.pe.spedidos.exception.PedidoException;
 import com.isil.edu.pe.spedidos.exception.PedidosRemotoException;
+import com.isil.edu.pe.spedidos.exception.RevisionRechazadaException;
 import com.isil.edu.pe.spedidos.service.PedidoRemotoService;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -150,4 +153,32 @@ public class PedidoRemotoServiceImpl implements PedidoRemotoService {
     }
   }
 
+  @Override
+  public RevisionPedidoResponse revisarPedido(long pedidoId, String observacion) {
+    final String noConfirmado =
+        "No se pudo confirmar la revisión. Consulte la supervisión antes de reintentar.";
+    try {
+      var result = http.post()
+          .uri("/api/v1/pedidos/{id}/revisiones", pedidoId)
+          .body(new RevisionPedidoRequest(observacion))
+          .retrieve()
+          .body(RevisionPedidoResponse.class);
+      if (result == null) {
+        throw new PedidosRemotoException(noConfirmado, null);
+      }
+      return result;
+    } catch (RestClientResponseException e) {
+      // Errores de negocio del contrato: mensajes comprensibles, sin trazas tecnicas.
+      switch (e.getStatusCode().value()) {
+        case 400 -> throw new RevisionRechazadaException(
+            "Solicitud inválida: ingrese una observación y use un pedido válido.");
+        case 404 -> throw new RevisionRechazadaException("El pedido no existe.");
+        case 409 -> throw new RevisionRechazadaException("El pedido ya fue revisado.");
+        default -> throw new PedidosRemotoException(noConfirmado, e);
+      }
+    } catch (RestClientException e) {
+      // Timeout o caida: no se repite automaticamente el POST.
+      throw new PedidosRemotoException(noConfirmado, e);
+    }
+  }
 }
