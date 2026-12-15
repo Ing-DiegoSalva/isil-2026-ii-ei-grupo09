@@ -1,0 +1,712 @@
+{
+  "info": {
+    "_postman_id": "64f5b713-342d-4992-9dd3-50b3115b89b5",
+    "name": "EI 4622 - Revision distribuida de pedidos",
+    "description": "Evaluacion Integral DAEA. Ejecutar en orden con Runner y el entorno 'EI 4622 local'. Requiere baseGateway=http://localhost:18080.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 C7 Health del Gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Gateway UP (200)\", () => pm.response.to.have.status(200));",
+              "pm.test(\"status = UP\", () => pm.expect(pm.response.json().status).to.eql(\"UP\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/actuator/health",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "actuator",
+            "health"
+          ]
+        },
+        "description": "Actuator del Gateway (puerto 18080)."
+      },
+      "response": []
+    },
+    {
+      "name": "01 C1 Registro de pedido A",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+              "const p = pm.response.json();",
+              "pm.test(\"Devuelve id numerico\", () => pm.expect(p.id).to.be.a(\"number\"));",
+              "pm.test(\"total = precioUnitario x cantidad\", () =>",
+              "  pm.expect(Number(p.total)).to.eql(Number((p.precioUnitario * p.cantidad).toFixed(2))));",
+              "pm.environment.set(\"pedidoId\", p.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/pedidos",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pedidos"
+          ]
+        },
+        "description": "C1: registro integrado (Gateway -> Pedidos -> reserva en Jakarta -> MySQL). Guarda pedidoId.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cliente\": \"EI Postman A\",\n  \"productoCodigo\": \"{{productoCodigo}}\",\n  \"cantidad\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "02 C1 Registro de pedido B (queda pendiente)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+              "const p = pm.response.json();",
+              "pm.test(\"Devuelve id numerico distinto de A\", () => {",
+              "  pm.expect(p.id).to.be.a(\"number\");",
+              "  pm.expect(String(p.id)).to.not.eql(String(pm.environment.get(\"pedidoId\")));",
+              "});",
+              "pm.environment.set(\"pedidoPendienteId\", p.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/pedidos",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pedidos"
+          ]
+        },
+        "description": "Pedido que se mantiene pendiente para validar filtros y ausencia de cambios parciales.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cliente\": \"EI Postman B\",\n  \"productoCodigo\": \"{{productoCodigo}}\",\n  \"cantidad\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "03 C2 Revision valida",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"201 Created\", () => pm.response.to.have.status(201));",
+              "const r = pm.response.json();",
+              "pm.test(\"pedidoId coincide\", () => pm.expect(String(r.pedidoId)).to.eql(String(pm.environment.get(\"pedidoId\"))));",
+              "pm.test(\"revisado = true\", () => pm.expect(r.revisado).to.eql(true));",
+              "pm.test(\"observacion = Conforme\", () => pm.expect(r.observacion).to.eql(\"Conforme\"));",
+              "pm.test(\"fechaRevision presente\", () => pm.expect(r.fechaRevision).to.be.a(\"string\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/pedidos/{{pedidoId}}/revisiones",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pedidos",
+            "{{pedidoId}}",
+            "revisiones"
+          ]
+        },
+        "description": "C2: transaccion local UPDATE + INSERT en pedidos-service.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"Conforme\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "04 C3 Revision duplicada (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"409 Conflict\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/pedidos/{{pedidoId}}/revisiones",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pedidos",
+            "{{pedidoId}}",
+            "revisiones"
+          ]
+        },
+        "description": "C3: verificar luego en MySQL que la observacion original y la cantidad de filas no cambian.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"Otra observacion que NO debe guardarse\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "05 C4 Observacion vacia (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400 Bad Request\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/pedidos/{{pedidoPendienteId}}/revisiones",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pedidos",
+            "{{pedidoPendienteId}}",
+            "revisiones"
+          ]
+        },
+        "description": "C4: sobre un pedido pendiente; no debe haber cambios parciales (se comprueba en el listado PENDIENTE).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "06 C4 ID inexistente (404)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"404 Not Found\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/pedidos/999999999/revisiones",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pedidos",
+            "999999999",
+            "revisiones"
+          ]
+        },
+        "description": "C4: ID inexistente.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"Conforme\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "07 C4 Estado invalido (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400 Bad Request\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/reportes/revisiones?estado=INVALIDO",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reportes",
+            "revisiones"
+          ],
+          "query": [
+            {
+              "key": "estado",
+              "value": "INVALIDO"
+            }
+          ]
+        },
+        "description": "C4: filtro invalido en Reportes (via Gateway)."
+      },
+      "response": []
+    },
+    {
+      "name": "08 C5 Listado REVISADO",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const lista = pm.response.json();",
+              "pm.test(\"Es un arreglo\", () => pm.expect(lista).to.be.an(\"array\"));",
+              "pm.test(\"Todos revisado=true\", () => lista.forEach(x => pm.expect(x.revisado).to.eql(true)));",
+              "pm.test(\"Incluye el pedido revisado con su observacion\", () => {",
+              "  const x = lista.find(i => String(i.pedidoId) === String(pm.environment.get(\"pedidoId\")));",
+              "  pm.expect(x, \"pedido revisado en el listado\").to.exist;",
+              "  pm.expect(x.observacion).to.eql(\"Conforme\");",
+              "  pm.expect(x.fechaRevision).to.be.a(\"string\");",
+              "});",
+              "pm.test(\"Estructura del DTO\", () => {",
+              "  const x = lista[0];",
+              "  [\"pedidoId\",\"cliente\",\"productoCodigo\",\"total\",\"revisado\",\"observacion\",\"fechaRevision\"].forEach(k => pm.expect(x).to.have.property(k));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/reportes/revisiones?estado=REVISADO",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reportes",
+            "revisiones"
+          ],
+          "query": [
+            {
+              "key": "estado",
+              "value": "REVISADO"
+            }
+          ]
+        },
+        "description": "C5: Reportes consulta a Pedidos por RestClient."
+      },
+      "response": []
+    },
+    {
+      "name": "09 C5 Listado PENDIENTE",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const lista = pm.response.json();",
+              "pm.test(\"Todos revisado=false con observacion y fecha nulas\", () => lista.forEach(x => {",
+              "  pm.expect(x.revisado).to.eql(false);",
+              "  pm.expect(x.observacion).to.eql(null);",
+              "  pm.expect(x.fechaRevision).to.eql(null);",
+              "}));",
+              "pm.test(\"Incluye el pedido pendiente (sin cambios parciales tras el 400)\", () => {",
+              "  const x = lista.find(i => String(i.pedidoId) === String(pm.environment.get(\"pedidoPendienteId\")));",
+              "  pm.expect(x, \"pedido pendiente en el listado\").to.exist;",
+              "});",
+              "pm.test(\"No incluye el pedido ya revisado\", () =>",
+              "  pm.expect(lista.some(i => String(i.pedidoId) === String(pm.environment.get(\"pedidoId\")))).to.eql(false));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/reportes/revisiones?estado=PENDIENTE",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reportes",
+            "revisiones"
+          ],
+          "query": [
+            {
+              "key": "estado",
+              "value": "PENDIENTE"
+            }
+          ]
+        },
+        "description": "C5/C4: valida filtro PENDIENTE y que el 400 no dejo cambios."
+      },
+      "response": []
+    },
+    {
+      "name": "10 C5 Listado sin filtro (todos)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const ids = pm.response.json().map(i => String(i.pedidoId));",
+              "pm.test(\"Contiene ambos pedidos de la corrida\", () => {",
+              "  pm.expect(ids).to.include(String(pm.environment.get(\"pedidoId\")));",
+              "  pm.expect(ids).to.include(String(pm.environment.get(\"pedidoPendienteId\")));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/reportes/revisiones",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reportes",
+            "revisiones"
+          ]
+        },
+        "description": "Sin filtro = todos."
+      },
+      "response": []
+    },
+    {
+      "name": "11 C5 Resumen de revisiones",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));",
+              "const s = pm.response.json();",
+              "pm.test(\"Campos del contrato\", () =>",
+              "  [\"totalPedidos\",\"totalRevisados\",\"totalPendientes\",\"porcentajeRevisado\"].forEach(k => pm.expect(s).to.have.property(k)));",
+              "pm.test(\"total = revisados + pendientes\", () => pm.expect(s.totalPedidos).to.eql(s.totalRevisados + s.totalPendientes));",
+              "pm.test(\"Hay al menos 1 revisado y 1 pendiente\", () => {",
+              "  pm.expect(s.totalRevisados).to.be.at.least(1);",
+              "  pm.expect(s.totalPendientes).to.be.at.least(1);",
+              "});",
+              "pm.test(\"porcentaje coherente (2 decimales)\", () => {",
+              "  const esperado = Number((s.totalRevisados * 100 / s.totalPedidos).toFixed(2));",
+              "  pm.expect(Number(s.porcentajeRevisado)).to.be.closeTo(esperado, 0.011);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/reportes/estadisticas/revisiones",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "reportes",
+            "estadisticas",
+            "revisiones"
+          ]
+        },
+        "description": "C5: calculo en el Service de Reportes a partir de la API de Pedidos."
+      },
+      "response": []
+    },
+    {
+      "name": "12 C7 Stock publico via Gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 OK\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/inventario/productos/codigo/{{productoCodigo}}/stock",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventario",
+            "productos",
+            "codigo",
+            "{{productoCodigo}}",
+            "stock"
+          ]
+        },
+        "description": "C7: Gateway solo publica GET de catalogo/stock."
+      },
+      "response": []
+    },
+    {
+      "name": "13 C7 Reserva NO publicada por Gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"No publicada (404 o 405)\", () => pm.expect([404, 405]).to.include(pm.response.code));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/inventario/productos/codigo/{{productoCodigo}}/reservas",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "inventario",
+            "productos",
+            "codigo",
+            "{{productoCodigo}}",
+            "reservas"
+          ]
+        },
+        "description": "C7: la reserva solo la invoca Pedidos por HTTP directo.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cantidad\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "14 C7 GET interno de revisiones NO publicado",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"No publicado en el Gateway (404)\", () => pm.expect([404, 405]).to.include(pm.response.code));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/pedidos/revisiones",
+          "host": [
+            "{{baseGateway}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "pedidos",
+            "revisiones"
+          ]
+        },
+        "description": "La lectura interna de Pedidos no tiene ruta publica."
+      },
+      "response": []
+    }
+  ]
+}
