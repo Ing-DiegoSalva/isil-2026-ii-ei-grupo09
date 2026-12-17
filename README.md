@@ -1,7 +1,7 @@
 # Evaluación Integral · DAEA 4622 · Revisión distribuida de pedidos
 
 Desarrollo de Aplicaciones Empresariales Avanzado · ISIL · 2026-20
-Grupo XX — Gomez Moncada Ayrton Josimar · Salva Puerta Diego Fernando
+Grupo 09 — Gomez Moncada Ayrton Josimar · Salva Puerta Diego Fernando
 
 Evolución del Sistema de Pedidos a una solución distribuida: la **revisión transaccional de pedidos (núcleo de la PA4)** vive en `pedidos-service`, se consume por contratos REST mediante **Eureka + API Gateway**, y se supervisa desde una vista JSP. Interoperabilidad **Spring Boot ↔ Jakarta EE (WildFly)** vía HTTP/JSON, con **MySQL** (Pedidos) y **SQL Server** (Inventario).
 
@@ -9,22 +9,22 @@ Evolución del Sistema de Pedidos a una solución distribuida: la **revisión tr
 
 | Dato | Valor |
 |---|---|
-| URL | `<URL del repositorio del grupo>` |
-| Rama evaluada | `feature/ei-grupo-XX` |
-| Hash inicial (ZIP del docente) | `<hash>` |
-| Hash final | `<hash>` |
-| Video | `<URL del video>` |
+| URL | `https://github.com/Ing-DiegoSalva/isil-2026-ii-ei-grupo09` |
+| Rama evaluada | `feature/ei-grupo-09` |
+| Hash inicial (ZIP del docente) | `ba13ea4` (`ba13ea43a4f0a0805a2168bdfbcb7ff9ad99e64b`) |
+| Hash final | último commit de la rama `feature/ei-grupo-09` (el hash exacto figura en el informe PDF) |
+| Video | enlace indicado en el informe PDF |
 
 ## Proyectos (6)
 
 | Proyecto | Carpeta | Puerto / contexto | Tecnología | Datos |
 |---|---|---|---|---|
-| discovery-server | `ABAD/Sesión 15/discovery-server` | 8761 | Eureka Server | — |
-| api-gateway | `ABAD/Sesión 15/api-gateway` | 18080 | Spring Cloud Gateway MVC | — |
-| inventario-service | `ABAD/Sesión 4/inventario-service` | 8082 `/inventario-service` | Jakarta EE / WildFly | SQL Server |
-| pedidos-service | `ABAD/Sesión 15/pedidos-service` | 8085 | Spring Boot REST | MySQL `pedidosdb` (escribe) |
-| pedidos-reportes-service | `ABAD/Sesión 12/pedidos-reportes-service` | 8083 `/pedidos-reportes-service` | Spring Boot REST | consulta Pedidos por HTTP |
-| pedidos-web-client | `ABAD/Sesión 5/pedidos-web-client` | 8081 `/sistema-pedidos` | Spring MVC + JSP + Security | — |
+| discovery-server | `discovery-server` | 8761 | Eureka Server | — |
+| api-gateway | `api-gateway` | 18080 | Spring Cloud Gateway MVC | — |
+| inventario-service | `inventario-service` | 8082 `/inventario-service` | Jakarta EE / WildFly | SQL Server |
+| pedidos-service | `pedidos-service` | 8085 | Spring Boot REST | MySQL `pedidosdb` (escribe) |
+| pedidos-reportes-service | `pedidos-reportes-service` | 8083 `/pedidos-reportes-service` | Spring Boot REST | consulta Pedidos por HTTP |
+| pedidos-web-client | `pedidos-web-client` | 8081 `/sistema-pedidos` | Spring MVC + JSP + Security | — |
 
 > El Gateway usa el puerto **18080** (prevalece el ZIP del docente sobre 8080 de las diapositivas).
 
@@ -34,10 +34,10 @@ Java 21 · Maven · Spring Boot 4.1.1 · Spring Cloud 2025.1.5 · MySQL 8 · SQL
 
 ## Preparación de datos
 
-1. **SQL Server (Inventario):** ejecutar `ABAD/Sesión 4/inventario-service/database/01_crear_inventario.sql` y configurar el datasource según el README de ese módulo.
+1. **SQL Server (Inventario):** ejecutar `inventario-service/database/01_crear_inventario.sql` y configurar el datasource según el README de ese módulo.
 2. **MySQL (Pedidos):** `CREATE DATABASE IF NOT EXISTS pedidosdb CHARACTER SET utf8mb4;` y crear los usuarios de laboratorio según el material de clase.
 3. Arrancar **pedidos-service una vez** (Hibernate valida/crea la tabla `pedido`) y luego ejecutar la migración **reproducible e idempotente**:
-   `ABAD/Sesión 15/pedidos-service/database/ei_revision_pedidos.sql`
+   `pedidos-service/database/ei_revision_pedidos.sql`
    Añade `pedido.revisado` (FALSE por defecto) y la tabla `pedido_revision` (`pedido_id` UNIQUE + FK). Se puede ejecutar varias veces.
 
 ## Variables de entorno
@@ -55,7 +55,7 @@ Java 21 · Maven · Spring Boot 4.1.1 · Spring Cloud 2025.1.5 · MySQL 8 · SQL
 
 ## Orden de arranque
 
-BD (MySQL y SQL Server) → **Inventario** (`mvn clean wildfly:run`) y **Eureka** → **Pedidos** y **Reportes** → **Gateway** → **Web**.
+BD (MySQL y SQL Server) → **Inventario** (`mvn clean wildfly:run`; este proyecto no incluye `mvnw`, usar Maven instalado o el wrapper de otro proyecto) y **Eureka** → **Pedidos** y **Reportes** → **Gateway** → **Web**.
 Verificar en `http://localhost:8761` que `API-GATEWAY`, `PEDIDOS-SERVICE` y `PEDIDOS-REPORTES-SERVICE` aparezcan **UP**.
 
 ## Cambios por proyecto (EI)
@@ -64,7 +64,7 @@ Verificar en `http://localhost:8761` que `API-GATEWAY`, `PEDIDOS-SERVICE` y `PED
 |---|---|
 | pedidos-service | `PedidoRevisionJdbcRepository` (JDBC parametrizado, UPDATE condicional), `PedidoRevisionServiceImpl` (`@Transactional`), `PedidoRevisionApiController`, excepciones 404/409 en `PedidoApiAdvice`, script SQL, pruebas JUnit |
 | api-gateway | Ruta `pedidos-revision`: solo `POST /api/v1/pedidos/{id}/revisiones` → `lb://pedidos-service`. Se conservan las rutas previas. No se publica el GET interno ni la reserva de Inventario |
-| pedidos-reportes-service | `PedidosRestClient` (`RestClient` + LoadBalancer, DTO propio), `RevisionReporteService` (estadísticas), `PedidoRevisionReporteController`, 400/503; **ya no lee tablas de revisión de MySQL** |
+| pedidos-reportes-service | `PedidosRestClient` (`RestClient` con resolución por Eureka (`DiscoveryClient`), DTO propio), `RevisionReporteService` (estadísticas), `PedidoRevisionReporteController`, 400/503; **ya no lee tablas de revisión de MySQL** |
 | pedidos-web-client | `PedidoSupervisionController` + `supervision-pedidos.jsp` (PRG, CSRF, roles), `PedidoReporteClient` ampliado, `PedidoRemotoService.revisarPedido` vía Gateway |
 | inventario-service, discovery-server | Sin cambios |
 
@@ -98,13 +98,13 @@ Vista web: `http://localhost:8081/sistema-pedidos/supervision/pedidos` (`operado
 ## Pruebas
 
 ```bash
-# En cada proyecto Spring modificado
-cd "ABAD/Sesión 15/pedidos-service"            && mvn test   # 5 pruebas nuevas (commit, rollback, 409, 400/404, listado)
-cd "ABAD/Sesión 12/pedidos-reportes-service"   && mvn test   # cliente HTTP, servicio, contrato 400/503
-cd "ABAD/Sesión 5/pedidos-web-client"          && mvn test   # supervisión: roles, CSRF, PRG, errores
+# En cada proyecto Spring modificado (PowerShell, desde la raíz del repositorio)
+cd pedidos-service            && .\mvnw.cmd test   # 5 pruebas nuevas (commit, rollback, 409, 400/404, listado)
+cd pedidos-reportes-service   && .\mvnw.cmd test   # cliente HTTP, servicio, contrato 400/503
+cd pedidos-web-client          && .\mvnw.cmd test   # supervisión: roles, CSRF, PRG, errores
 ```
 
-**Postman:** importar `postman/EI_4622.postman_collection.json` y `postman/EI_4622.local.postman_environment.json`, seleccionar el entorno `EI 4622 local` y ejecutar con **Runner** en orden (15 requests con aserciones, variable `baseGateway`). Cada corrida registra pedidos nuevos y descuenta stock: para repetir la prueba desde cero, reejecutar el script de Inventario y limpiar MySQL (`DELETE FROM pedido_revision; DELETE FROM pedido;`).
+**Postman:** importar `postman/EI_4622.postman_collection.json` y `postman/EI_4622.local.postman_environment.json`, seleccionar el entorno `EI 4622 local` y ejecutar con **Runner** en orden (15 requests con aserciones, variable `baseGateway`). Cada corrida registra pedidos nuevos y descuenta stock: para repetir la prueba desde cero, reejecutar `inventario-service/database/02_reset_stock_demo.sql` y limpiar MySQL (`DELETE FROM pedido_revision; DELETE FROM pedido;`).
 
 Casos C1–C7 y cómo capturar la evidencia: `docs/GUIA_EVIDENCIAS_C1_C7.md`.
 
@@ -117,10 +117,8 @@ Fuera de alcance (solo análisis de riesgo): C#/.NET, Azure, Docker, Kubernetes,
 ## Estructura del repositorio
 
 ```
-ABAD/Sesión 4/inventario-service
-ABAD/Sesión 5/pedidos-web-client
-ABAD/Sesión 12/pedidos-reportes-service
-ABAD/Sesión 15/{discovery-server, api-gateway, pedidos-service}
+discovery-server/   api-gateway/   inventario-service/
+pedidos-service/    pedidos-reportes-service/   pedidos-web-client/
 postman/  docs/  README.md
 ```
-Excluidos: `target/`, binarios innecesarios, secretos, datos personales y la carpeta .NET (Sesión 14).
+Excluidos: `target/`, binarios innecesarios, secretos y datos personales.
